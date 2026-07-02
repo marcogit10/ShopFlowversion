@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+sqlalchemy[asyncio]
+asyncpg
+aiokafka
+httpx
+prometheus-client
+starlette-prometheus
+pytest
+pytest-asyncio
+aiosqlite

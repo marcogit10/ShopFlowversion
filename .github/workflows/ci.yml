@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+
+  test-order-service:
+    name: Order Service — unit tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: order-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: order-service/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        env:
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+          KAFKA_BOOTSTRAP_SERVERS: "localhost:9092"
+          PAYMENT_SIMULATOR_URL: "http://localhost:8003"
+        run: pytest -v --tb=short
+
+  test-catalog-service:
+    name: Catalog Service — unit tests
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: catalog-service
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: catalog-service/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        env:
+          DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+          KAFKA_BOOTSTRAP_SERVERS: "localhost:9092"
+        run: pytest -v --tb=short
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: pip install ruff
+
+      - name: Lint order-service
+        run: ruff check order-service/app/
+
+      - name: Lint catalog-service
+        run: ruff check catalog-service/app/
+
+      - name: Lint payment-simulator
+        run: ruff check payment-simulator/
+
+  docker-build:
+    name: Docker build check
+    runs-on: ubuntu-latest
+    needs: [test-order-service, test-catalog-service, lint]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build order-service
+        run: docker build -t shopflow-order-service:ci ./order-service
+
+      - name: Build catalog-service
+        run: docker build -t shopflow-catalog-service:ci ./catalog-service
+
+      - name: Build payment-simulator
+        run: docker build -t shopflow-payment-simulator:ci ./payment-simulator
